@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import io
+
 import pytest
+
 from app.parsers.csv import CSVParser
 from app.parsers.excel import ExcelParser
 

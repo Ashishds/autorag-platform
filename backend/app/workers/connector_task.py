@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import uuid
-import json
-import httpx
-from urllib.parse import urlparse, urljoin
-from bs4 import BeautifulSoup
+from datetime import UTC
+from urllib.parse import urljoin, urlparse
+
 import aioboto3
+import httpx
+from bs4 import BeautifulSoup
 
 from app.workers.celery_app import celery
 from app.workers.utils import run_async
@@ -24,9 +24,9 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
     from app.repositories.connector_repo import ConnectorRepository
     from app.repositories.document_repo import DocumentRepository
     from app.repositories.pipeline_repo import PipelineRepository
+    from app.schemas.tasks import IngestTaskPayload
     from app.services.storage_service import StorageService
     from app.workers.ingest_task import dispatch_ingestion
-    from app.schemas.tasks import IngestTaskPayload
 
     pool = await init_pool()
     supabase_client = await init_supabase()
@@ -48,14 +48,15 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
     config = connector.get("config", {})
     org_id = connector["organization_id"]
     pipeline_id = connector["pipeline_id"]
-    
+
     # Get existing documents for this connector to track deletions
     existing_docs = await doc_repo.list_by_pipeline(pipeline_id)
     existing_source_map = {
-        d["source_id"]: d for d in existing_docs 
+        d["source_id"]: d
+        for d in existing_docs
         if d.get("connector_id") == str(connector_id) and d.get("source_id")
     }
-    
+
     processed_source_ids = set()
 
     try:
@@ -67,37 +68,37 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
             aws_access_key_id = config.get("aws_access_key_id")
             aws_secret_access_key = config.get("aws_secret_access_key")
             region = config.get("region_name", "us-east-1")
-            
+
             session = aioboto3.Session(
                 aws_access_key_id=aws_access_key_id,
                 aws_secret_access_key=aws_secret_access_key,
-                region_name=region
+                region_name=region,
             )
             async with session.client("s3") as s3:
-                paginator = s3.get_paginator('list_objects_v2')
+                paginator = s3.get_paginator("list_objects_v2")
                 async for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
-                    for obj in page.get('Contents', []):
-                        key = obj['Key']
-                        if key.endswith('/'):
+                    for obj in page.get("Contents", []):
+                        key = obj["Key"]
+                        if key.endswith("/"):
                             continue
-                        
+
                         source_id = f"s3://{bucket}/{key}"
                         processed_source_ids.add(source_id)
-                        
+
                         if source_id in existing_source_map:
-                            continue # Already ingested, could check ETag/LastModified here
-                            
+                            continue  # Already ingested, could check ETag/LastModified here
+
                         # Download and ingest
                         obj_resp = await s3.get_object(Bucket=bucket, Key=key)
-                        content = await obj_resp['Body'].read()
-                        
-                        filename = key.split('/')[-1]
+                        content = await obj_resp["Body"].read()
+
+                        filename = key.split("/")[-1]
                         document_id = uuid.uuid4()
                         storage_path = f"{org_id}/{document_id}/{filename}"
-                        mime_type = obj_resp.get('ContentType', 'application/octet-stream')
-                        
+                        mime_type = obj_resp.get("ContentType", "application/octet-stream")
+
                         await storage_svc.upload(storage_path, content, mime_type)
-                        
+
                         doc_row = {
                             "id": document_id,
                             "organization_id": org_id,
@@ -111,7 +112,7 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
                             "source_id": source_id,
                         }
                         await doc_repo.create(doc_row)
-                        
+
                         payload = IngestTaskPayload(
                             document_id=document_id,
                             pipeline_id=pipeline_id,
@@ -124,20 +125,20 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
         elif c_type == "web":
             base_url = config.get("url")
             max_depth = int(config.get("max_depth", 3))
-            
+
             visited = set()
             queue = [(base_url, 0)]
-            
+
             async with httpx.AsyncClient(timeout=15.0) as client:
                 while queue:
                     url, depth = queue.pop(0)
                     if url in visited:
                         continue
                     visited.add(url)
-                    
+
                     source_id = url
                     processed_source_ids.add(source_id)
-                    
+
                     if source_id not in existing_source_map:
                         try:
                             resp = await client.get(url, follow_redirects=True)
@@ -145,16 +146,18 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
                                 content = resp.content
                                 parsed_url = urlparse(url)
                                 clean_path = parsed_url.path.strip("/").replace("/", "_")
-                                filename = parsed_url.netloc + ("_" + clean_path if clean_path else "")
+                                filename = parsed_url.netloc + (
+                                    "_" + clean_path if clean_path else ""
+                                )
                                 if not filename.endswith(".html"):
                                     filename += ".html"
                                 mime_type = "text/html"
-                                
+
                                 document_id = uuid.uuid4()
                                 storage_path = f"{org_id}/{document_id}/{filename}"
-                                
+
                                 await storage_svc.upload(storage_path, content, mime_type)
-                                
+
                                 doc_row = {
                                     "id": document_id,
                                     "organization_id": org_id,
@@ -168,7 +171,7 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
                                     "source_id": source_id,
                                 }
                                 await doc_repo.create(doc_row)
-                                
+
                                 payload = IngestTaskPayload(
                                     document_id=document_id,
                                     pipeline_id=pipeline_id,
@@ -177,22 +180,23 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
                                     chunking_strategy=pipeline["chunking_strategy"],
                                 )
                                 dispatch_ingestion(payload)
-                                
+
                                 if depth < max_depth:
-                                    soup = BeautifulSoup(content, 'html.parser')
-                                    for link in soup.find_all('a', href=True):
-                                        next_url = urljoin(url, link['href'])
+                                    soup = BeautifulSoup(content, "html.parser")
+                                    for link in soup.find_all("a", href=True):
+                                        next_url = urljoin(url, link["href"])
                                         if urlparse(next_url).netloc == parsed_url.netloc:
                                             queue.append((next_url, depth + 1))
-                        except Exception as e:
+                        except Exception:
                             # Log and continue
                             pass
         elif c_type in ["google_drive", "notion", "dropbox", "onedrive", "sharepoint"]:
-            from app.workers.connectors import get_handler
             from app.config import settings
-            
+            from app.workers.connectors import get_handler
+
             handler = get_handler(c_type)
             if handler:
+
                 async def ingest_file_cb(content, filename, mime_type, source_id):
                     document_id = uuid.uuid4()
                     storage_path = f"{org_id}/{document_id}/{filename}"
@@ -218,40 +222,51 @@ async def _run_sync(connector_id: uuid.UUID) -> dict:
                         chunking_strategy=pipeline["chunking_strategy"],
                     )
                     dispatch_ingestion(payload)
-                    
-                client_id = settings.GOOGLE_CLIENT_ID if c_type == "google_drive" else settings.NOTION_CLIENT_ID
-                client_secret = settings.GOOGLE_CLIENT_SECRET if c_type == "google_drive" else settings.NOTION_CLIENT_SECRET
-                
+
+                client_id = (
+                    settings.GOOGLE_CLIENT_ID
+                    if c_type == "google_drive"
+                    else settings.NOTION_CLIENT_ID
+                )
+                client_secret = (
+                    settings.GOOGLE_CLIENT_SECRET
+                    if c_type == "google_drive"
+                    else settings.NOTION_CLIENT_SECRET
+                )
+
                 deps = {
                     "client_id": client_id,
                     "client_secret": client_secret,
-                    "ingest_file": ingest_file_cb
+                    "ingest_file": ingest_file_cb,
                 }
-                
-                await handler.sync(connector, pipeline, existing_source_map, processed_source_ids, deps)
-        
+
+                await handler.sync(
+                    connector, pipeline, existing_source_map, processed_source_ids, deps
+                )
+
         # Deletion logic: Delete documents that exist in DB but were not found in source
         for source_id, doc in existing_source_map.items():
             if source_id not in processed_source_ids:
                 doc_id = uuid.UUID(doc["id"])
-                
+
                 # Delete from storage if possible
-                storage_path = doc.get("storage_path")
-                if storage_path:
+                stale_path = doc.get("storage_path")
+                if stale_path:
                     try:
-                        await storage_svc.delete(storage_path)
+                        await storage_svc.delete(stale_path)
                     except Exception:
                         pass
-                
+
                 # Delete from document repository (cascades to chunks)
                 await doc_repo.delete(doc_id)
 
         # Update last_synced_at
-        from datetime import datetime, timezone
-        await connector_repo.update(connector_id, {"last_synced_at": datetime.now(timezone.utc)})
+        from datetime import datetime
+
+        await connector_repo.update(connector_id, {"last_synced_at": datetime.now(UTC)})
 
         return {"connector_id": str(connector_id), "status": "completed"}
-        
+
     except Exception as exc:
         error_msg = str(exc)
         await connector_repo.update(connector_id, {"status": "error"})

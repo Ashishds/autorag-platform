@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import io
+
+import openpyxl
+
+from app.exceptions import DocumentParseError
 from app.parsers.base import DocumentBlock
 
 
@@ -12,16 +16,6 @@ class ExcelParser:
         mime_type: str | None = None,
         storage_path: str | None = None,
     ) -> list[DocumentBlock]:
-        try:
-            import openpyxl
-        except ImportError:
-            # Fallback to plain-text decode if openpyxl is not present
-            try:
-                text = file_bytes.decode("utf-8")
-            except UnicodeDecodeError:
-                text = file_bytes.decode("latin-1", errors="ignore")
-            return [DocumentBlock(type="text", content=text, page_number=1)]
-
         blocks = []
         try:
             wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True)
@@ -44,7 +38,9 @@ class ExcelParser:
 
                 data_rows = rows[1:]
                 if not data_rows:
-                    markdown_table = f"| {' | '.join(headers)} |\n| {' | '.join(['---'] * len(headers))} |"
+                    markdown_table = (
+                        f"| {' | '.join(headers)} |\n| {' | '.join(['---'] * len(headers))} |"
+                    )
                     blocks.append(
                         DocumentBlock(
                             type="table",
@@ -84,7 +80,9 @@ class ExcelParser:
                         )
                     )
             wb.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            raise DocumentParseError(
+                f"{filename} is not a readable .xlsx file. Save older .xls files as .xlsx first."
+            ) from exc
 
         return blocks

@@ -56,7 +56,7 @@ class PipelineRepository(SupabaseRepository):
                 row.get("status", "draft"),
                 row["created_by"],
             )
-            return self._process_record(r)
+            return self._decode(r)
 
     async def get(self, pipeline_id: UUID) -> dict | None:
         if self.client is not None:
@@ -83,7 +83,7 @@ class PipelineRepository(SupabaseRepository):
             rows = await conn.fetch(
                 "SELECT * FROM pipelines WHERE organization_id = $1", organization_id
             )
-            return [self._process_record(r) for r in rows]
+            return [self._decode(r) for r in rows]
 
     async def set_active_version(self, pipeline_id: UUID, deployment_id: UUID) -> None:
         if self.client is not None:
@@ -105,20 +105,25 @@ class PipelineRepository(SupabaseRepository):
     async def update(self, pipeline_id: UUID, row: dict) -> dict | None:
         if self.client is not None:
             upd = {}
-            for k in ["name", "description", "chunking_strategy", "retrieval_method", "llm_judge", "approval_mode", "status"]:
+            for k in [
+                "name",
+                "description",
+                "chunking_strategy",
+                "retrieval_method",
+                "llm_judge",
+                "approval_mode",
+                "status",
+            ]:
                 if k in row:
                     upd[k] = row[k]
             if "config" in row:
                 upd["config"] = row["config"]
-            
+
             if not upd:
                 return await self.get(pipeline_id)
-                
+
             res = (
-                await self.client.table(self.TABLE)
-                .update(upd)
-                .eq("id", str(pipeline_id))
-                .execute()
+                await self.client.table(self.TABLE).update(upd).eq("id", str(pipeline_id)).execute()
             )
             return res.data[0] if res.data else None
 
@@ -127,16 +132,26 @@ class PipelineRepository(SupabaseRepository):
             fields = []
             values = []
             placeholder_idx = 1
-            for k in ["name", "description", "chunking_strategy", "retrieval_method", "llm_judge", "approval_mode", "status"]:
+            for k in [
+                "name",
+                "description",
+                "chunking_strategy",
+                "retrieval_method",
+                "llm_judge",
+                "approval_mode",
+                "status",
+            ]:
                 if k in row:
                     fields.append(f"{k} = ${placeholder_idx}")
                     values.append(row[k])
                     placeholder_idx += 1
             if "config" in row:
                 fields.append(f"config = ${placeholder_idx}")
-                values.append(json.dumps(row["config"]) if isinstance(row["config"], dict) else row["config"])
+                values.append(
+                    json.dumps(row["config"]) if isinstance(row["config"], dict) else row["config"]
+                )
                 placeholder_idx += 1
-            
+
             if not fields:
                 return await self.get(pipeline_id)
 
@@ -174,7 +189,9 @@ class PipelineRepository(SupabaseRepository):
                 )
                 await conn.execute("DELETE FROM deployments WHERE pipeline_id = $1", pipeline_id)
                 await conn.execute("DELETE FROM query_logs WHERE pipeline_id = $1", pipeline_id)
-                await conn.execute("DELETE FROM golden_datasets WHERE pipeline_id = $1", pipeline_id)
+                await conn.execute(
+                    "DELETE FROM golden_datasets WHERE pipeline_id = $1", pipeline_id
+                )
                 await conn.execute(
                     "DELETE FROM chunk_embeddings WHERE pipeline_id = $1", pipeline_id
                 )
@@ -184,8 +201,10 @@ class PipelineRepository(SupabaseRepository):
         return result.rsplit(" ", 1)[-1] != "0"
 
     def _process_record(self, r) -> dict | None:
-        if not r:
-            return None
+        return self._decode(r) if r else None
+
+    @staticmethod
+    def _decode(r) -> dict:
         data = dict(r)
         if "config" in data and isinstance(data["config"], str):
             try:

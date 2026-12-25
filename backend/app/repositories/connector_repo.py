@@ -59,22 +59,27 @@ class ConnectorRepository(SupabaseRepository):
                     row.get("sync_interval_minutes", 60),
                 )
             # Need to parse jsonb back if we return it directly, asyncpg usually handles it.
-            res_dict = dict(r) if r else None
-            if res_dict and isinstance(res_dict.get('config'), str):
-                res_dict['config'] = json.loads(res_dict['config'])
+            res_dict = dict(r)
+            if isinstance(res_dict.get("config"), str):
+                res_dict["config"] = json.loads(res_dict["config"])
             return res_dict
 
     async def get(self, connector_id: UUID) -> dict | None:
         if self.client is not None:
-            res = await self.client.table(self.TABLE).select("*").eq("id", str(connector_id)).execute()
+            res = (
+                await self.client.table(self.TABLE)
+                .select("*")
+                .eq("id", str(connector_id))
+                .execute()
+            )
             return res.data[0] if res.data else None
 
         async with self.pool.acquire() as conn:
             r = await conn.fetchrow("SELECT * FROM data_connectors WHERE id = $1", connector_id)
             if r:
                 res_dict = dict(r)
-                if isinstance(res_dict.get('config'), str):
-                    res_dict['config'] = json.loads(res_dict['config'])
+                if isinstance(res_dict.get("config"), str):
+                    res_dict["config"] = json.loads(res_dict["config"])
                 return res_dict
             return None
 
@@ -101,19 +106,14 @@ class ConnectorRepository(SupabaseRepository):
             res_list = []
             for r in rows:
                 d = dict(r)
-                if isinstance(d.get('config'), str):
-                    d['config'] = json.loads(d['config'])
+                if isinstance(d.get("config"), str):
+                    d["config"] = json.loads(d["config"])
                 res_list.append(d)
             return res_list
-            
+
     async def list_active(self) -> list[dict]:
         if self.client is not None:
-            res = (
-                await self.client.table(self.TABLE)
-                .select("*")
-                .eq("status", "active")
-                .execute()
-            )
+            res = await self.client.table(self.TABLE).select("*").eq("status", "active").execute()
             return res.data
 
         async with self.pool.acquire() as conn:
@@ -121,15 +121,15 @@ class ConnectorRepository(SupabaseRepository):
             res_list = []
             for r in rows:
                 d = dict(r)
-                if isinstance(d.get('config'), str):
-                    d['config'] = json.loads(d['config'])
+                if isinstance(d.get("config"), str):
+                    d["config"] = json.loads(d["config"])
                 res_list.append(d)
             return res_list
 
     async def update(self, connector_id: UUID, updates: dict) -> dict | None:
         if "config" in updates and isinstance(updates["config"], dict) and self.client is None:
             updates["config"] = json.dumps(updates["config"])
-            
+
         if self.client is not None:
             res = (
                 await self.client.table(self.TABLE)
@@ -145,34 +145,29 @@ class ConnectorRepository(SupabaseRepository):
             for i, (k, v) in enumerate(updates.items(), start=2):
                 set_clauses.append(f"{k} = ${i}")
                 values.append(v)
-            
+
             if not set_clauses:
                 return await self.get(connector_id)
-                
+
             set_clauses.append("updated_at = NOW()")
-            
+
             query = f"""
                 UPDATE data_connectors
-                SET {', '.join(set_clauses)}
+                SET {", ".join(set_clauses)}
                 WHERE id = $1
                 RETURNING *
             """
             r = await conn.fetchrow(query, *values)
             if r:
                 res_dict = dict(r)
-                if isinstance(res_dict.get('config'), str):
-                    res_dict['config'] = json.loads(res_dict['config'])
+                if isinstance(res_dict.get("config"), str):
+                    res_dict["config"] = json.loads(res_dict["config"])
                 return res_dict
             return None
 
     async def delete(self, connector_id: UUID) -> bool:
         if self.client is not None:
-            res = (
-                await self.client.table(self.TABLE)
-                .delete()
-                .eq("id", str(connector_id))
-                .execute()
-            )
+            res = await self.client.table(self.TABLE).delete().eq("id", str(connector_id)).execute()
             return bool(res.data)
 
         async with self.pool.acquire() as conn:

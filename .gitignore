@@ -5,9 +5,6 @@
 # ---- Local Scripts, Specs & Scratch ----
 .editorconfig
 .gitattributes
-.github/
-docs/
-Makefile
 production_widget.html
 start_local.ps1
 stop_local.ps1
@@ -41,8 +38,8 @@ var/
 sdist/
 develop-eggs/
 .installed.cfg
-lib/
-lib64/
+backend/lib/
+backend/lib64/
 .venv/
 venv/
 env/
@@ -104,3 +101,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Internal business and security documents: this repository is public.
+docs/

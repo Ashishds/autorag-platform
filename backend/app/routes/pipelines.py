@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import uuid
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.dependencies import get_pipeline_service, get_tenant_context, TenantContext
+from app.dependencies import TenantContext, get_pipeline_service, get_tenant_context
 from app.schemas.common import APIResponse
 from app.schemas.pipeline import PipelineCreate, PipelineOut, PipelineUpdate
 from app.services.pipeline_service import PipelineService

@@ -51,7 +51,7 @@ class HierarchicalChunker(BaseChunker):
                         token_count=p_tokens,
                         strategy=ChunkStrategy.HIERARCHICAL_PARENT,
                         page_number=block.page_number,
-                        source_type="text",
+                        source_type=block.type,
                         media_path=block.media_path,
                         metadata=block.metadata,
                     )
@@ -70,7 +70,7 @@ class HierarchicalChunker(BaseChunker):
                             token_count=len(child_words),
                             strategy=ChunkStrategy.HIERARCHICAL_CHILD,
                             page_number=block.page_number,
-                            source_type="text",
+                            source_type=block.type,
                             media_path=block.media_path,
                             metadata=block.metadata,
                         )

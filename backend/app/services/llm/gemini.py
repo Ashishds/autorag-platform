@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.config import settings
 from app.exceptions import LLMFailoverExhaustedError
 from app.models import LLMResponse
@@ -15,13 +17,14 @@ class GeminiLLM(BaseLLMProvider):
 
     async def complete(self, messages: list[dict], schema: dict | None = None) -> LLMResponse:
         try:
-            from google import genai  # lazy import
-            from google.genai import types
             import base64
 
+            from google import genai  # lazy import
+            from google.genai import types
+
             client = genai.Client(api_key=settings.GOOGLE_API_KEY)
-            
-            contents = []
+
+            contents: list[Any] = []
             for m in messages:
                 content = m.get("content")
                 if isinstance(content, str):

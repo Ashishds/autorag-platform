@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from uuid import UUID
 
 from app.repositories.base import SupabaseRepository
@@ -78,12 +79,18 @@ class RunRepository(SupabaseRepository):
             )
             return [dict(r) for r in rows]
 
+    @staticmethod
+    def _to_json(value):
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, datetime):
+            return value.isoformat()
+        return value
+
     async def update_status(self, run_id: UUID, status: str, **fields) -> None:
         updates = {"status": status, **fields}
         if self.client is not None:
-            payload = {k: (str(v) if isinstance(v, UUID) else v) for k, v in updates.items()}
-            if "metadata" in payload and isinstance(payload["metadata"], dict):
-                payload["metadata"] = payload["metadata"]
+            payload = {k: self._to_json(v) for k, v in updates.items()}
             await self.client.table(self.TABLE).update(payload).eq("id", str(run_id)).execute()
             return
 

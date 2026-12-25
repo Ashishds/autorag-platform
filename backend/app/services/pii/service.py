@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from app.services.pii.patterns import (
     CC_RE,
     EMAIL_RE,
@@ -36,7 +38,7 @@ class TieredPIIService:
         for label, pattern in self.PII_PATTERNS.items():
 
             def make_sub(lbl: str):
-                def _sub(m: object) -> str:
+                def _sub(m: re.Match[str]) -> str:
                     nonlocal count
                     value = m.group(0)
                     if lbl == "credit_card" and not luhn_valid(value):

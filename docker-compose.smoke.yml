@@ -1,0 +1,24 @@
+# CI smoke test overlay: replaces the paid model providers with the fake gateway from the tests.
+#   docker compose -f docker-compose.yml -f docker-compose.smoke.yml up -d --build
+
+x-fake-models: &fake-models
+  environment:
+    GOOGLE_API_KEY: ""
+    OPENAI_API_KEY: test
+    OPENAI_BASE_URL: http://fake-gateway:9000/v1
+    COHERE_API_KEY: test
+    CO_API_URL: http://fake-gateway:9000
+    LANGFUSE_TRACING_ENABLED: "false"
+
+services:
+  fake-gateway:
+    build: ./backend
+    command: uvicorn gateway:app --app-dir /fakes --host 0.0.0.0 --port 9000
+    volumes:
+      - ./backend/tests/fakes:/fakes:ro
+
+  api:
+    <<: *fake-models
+
+  worker:
+    <<: *fake-models

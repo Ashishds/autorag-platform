@@ -27,7 +27,7 @@ class APIResponse(BaseModel, Generic[T]):
         return cls(status="success", data=data)
 
     @classmethod
-    def fail(cls, code: str, message: str, details: dict | None = None) -> APIResponse[None]:
+    def fail(cls, code: str, message: str, details: dict | None = None) -> APIResponse[Any]:
         return cls(
             status="error",
             error=ErrorDetail(code=code, message=message, details=details or {}),

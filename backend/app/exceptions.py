@@ -22,6 +22,12 @@ class IngestionError(AutoRAGException):
     code = "ERR_INGESTION"
 
 
+class DocumentParseError(IngestionError):
+    """The file could not be read. Raised so the document is marked failed, not indexed."""
+
+    code = "ERR_DOCUMENT_PARSE"
+
+
 class ChunkingError(AutoRAGException):
     code = "ERR_CHUNKING"
 

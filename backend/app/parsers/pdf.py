@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 import io
+
+import pdfplumber
+import pypdf
+
+from app.exceptions import DocumentParseError
+from app.logging_config import log
 from app.parsers.base import DocumentBlock
 
 
@@ -13,51 +19,32 @@ class PDFParser:
         storage_path: str | None = None,
     ) -> list[DocumentBlock]:
         blocks = []
-        
+
         # 1. Extract text page-by-page
         try:
-            import fitz  # PyMuPDF
-
-            doc = fitz.open(stream=file_bytes, filetype="pdf")
-            for page_idx, page in enumerate(doc):
-                text = page.get_text()
-                if text.strip():
+            reader = pypdf.PdfReader(io.BytesIO(file_bytes), strict=False)
+            for page_idx, page in enumerate(reader.pages):
+                text = page.extract_text()
+                if text and text.strip():
                     blocks.append(
                         DocumentBlock(type="text", content=text, page_number=page_idx + 1)
                     )
-        except ImportError:
-            # Fallback to pypdf
-            import pypdf
-
-            pdf_file = io.BytesIO(file_bytes)
-            try:
-                reader = pypdf.PdfReader(pdf_file, strict=False)
-                for page_idx, page in enumerate(reader.pages):
-                    text = page.extract_text()
-                    if text and text.strip():
-                        blocks.append(
-                            DocumentBlock(type="text", content=text, page_number=page_idx + 1)
-                        )
-            except Exception:
-                try:
-                    text = file_bytes.decode("utf-8")
-                except UnicodeDecodeError:
-                    text = file_bytes.decode("latin-1", errors="ignore")
-                if text.strip():
-                    blocks.append(DocumentBlock(type="text", content=text, page_number=1))
+        except Exception as exc:
+            raise DocumentParseError(f"{filename} is not a readable PDF: {exc}") from exc
 
         # 2. Extract tables page-by-page using pdfplumber
         try:
-            import pdfplumber
             pdf_file = io.BytesIO(file_bytes)
             with pdfplumber.open(pdf_file) as pdf:
-                for page_idx, page in enumerate(pdf.pages):
-                    extracted_tables = page.extract_tables()
+                for page_idx, table_page in enumerate(pdf.pages):
+                    extracted_tables = table_page.extract_tables()
                     for table in extracted_tables:
                         clean_rows = []
-                        for r in table:
-                            if any(c is not None for c in r):
-                                clean_rows.append([str(c).strip() if c is not None else "" for c in r])
+                        for raw in table:
+                            if any(c is not None for c in raw):
+                                clean_rows.append(
+                                    [str(c).strip() if c is not None else "" for c in raw]
+                                )
 
                         if not clean_rows:
                             continue
@@ -68,7 +55,8 @@ class PDFParser:
 
                         data_rows = clean_rows[1:]
                         if not data_rows:
-                            markdown_table = f"| {' | '.join(headers)} |\n| {' | '.join(['---'] * len(headers))} |"
+                            separator = " | ".join(["---"] * len(headers))
+                            markdown_table = f"| {' | '.join(headers)} |\n| {separator} |"
                             blocks.append(
                                 DocumentBlock(
                                     type="table",
@@ -103,9 +91,7 @@ class PDFParser:
                                     media_path=storage_path,
                                 )
                             )
-        except ImportError:
-            pass
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - text is already extracted
+            log.warning("pdf_table_extraction_failed", error_type=type(exc).__name__)
 
         return blocks

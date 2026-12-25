@@ -1,16 +1,23 @@
 """Application settings, loaded from environment / .env."""
 
+import os
 from functools import lru_cache
 
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+# .env wins over the process environment for local development. Tests and containers set
+# AUTORAG_SKIP_DOTENV=1 so they can never pick up a developer's live credentials.
+SKIP_DOTENV = os.environ.get("AUTORAG_SKIP_DOTENV") == "1"
+if not SKIP_DOTENV:
+    load_dotenv(override=True)
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=None if SKIP_DOTENV else ".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     # App
     ENV: str = "local"

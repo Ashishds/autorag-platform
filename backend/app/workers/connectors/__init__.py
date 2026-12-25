@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from .google_drive import GoogleDriveHandler
-from .notion import NotionHandler
 from .dropbox import DropboxHandler
+from .google_drive import GoogleDriveHandler
 from .microsoft import MicrosoftHandler
+from .notion import NotionHandler
+
 
 def get_handler(connector_type: str):
     if connector_type == "google_drive":

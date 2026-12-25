@@ -5,15 +5,15 @@ Revises: 0004_add_metadata_filtering
 Create Date: 2026-05-31 17:39:00.000000
 
 """
+
 from alembic import op
-import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import JSONB
 
 # revision identifiers, used by Alembic.
-revision = '0005_add_data_connectors'
-down_revision = '0004'
+revision = "0005_add_data_connectors"
+down_revision = "0004"
 branch_labels = None
 depends_on = None
+
 
 def upgrade() -> None:
     # 1. Create data_connectors table
@@ -44,6 +44,7 @@ def upgrade() -> None:
     op.execute("""
     CREATE INDEX ix_documents_connector_id ON documents (connector_id);
     """)
+
 
 def downgrade() -> None:
     # 1. Drop index and columns from documents

@@ -22,14 +22,17 @@ from app.schemas.tasks import IngestTaskPayload
 from app.services.audit_service import AuditService
 from app.services.storage_service import StorageService
 from app.workers.ingest_task import dispatch_ingestion
+
+
 def extract_youtube_video_id(url: str) -> str | None:
     import re
+
     patterns = [
-        r'(?:https?://)?(?:www\.)?youtube\.com/watch\?v=([^&\s]+)',
-        r'(?:https?://)?youtu\.be/([^?\s]+)',
-        r'(?:https?://)?(?:www\.)?youtube\.com/embed/([^?\s]+)',
-        r'(?:https?://)?(?:www\.)?youtube\.com/shorts/([^?\s]+)',
-        r'(?:https?://)?m\.youtube\.com/watch\?v=([^&\s]+)',
+        r"(?:https?://)?(?:www\.)?youtube\.com/watch\?v=([^&\s]+)",
+        r"(?:https?://)?youtu\.be/([^?\s]+)",
+        r"(?:https?://)?(?:www\.)?youtube\.com/embed/([^?\s]+)",
+        r"(?:https?://)?(?:www\.)?youtube\.com/shorts/([^?\s]+)",
+        r"(?:https?://)?m\.youtube\.com/watch\?v=([^&\s]+)",
     ]
     for pattern in patterns:
         match = re.search(pattern, url, re.IGNORECASE)
@@ -68,6 +71,7 @@ async def ingest_url(
         video_id = extract_youtube_video_id(req.url)
         if video_id:
             from youtube_transcript_api import YouTubeTranscriptApi
+
             try:
                 fetched = YouTubeTranscriptApi().fetch(video_id)
                 transcript = [
@@ -77,15 +81,17 @@ async def ingest_url(
             except Exception as e:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Could not retrieve transcript for YouTube video {video_id}: {e}"
-                )
+                    detail=f"Could not retrieve transcript for YouTube video {video_id}: {e}",
+                ) from e
             import json
+
             content = json.dumps(transcript).encode("utf-8")
             filename = f"youtube_{video_id}.youtube"
             mime_type = "application/x-youtube"
         else:
             # Standard URL
             import httpx
+
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.get(req.url, follow_redirects=True)
                 resp.raise_for_status()
@@ -93,6 +99,7 @@ async def ingest_url(
 
             # Clean/normalize filename from URLnetloc + path
             from urllib.parse import urlparse
+
             parsed_url = urlparse(req.url)
             clean_path = parsed_url.path.strip("/").replace("/", "_")
             filename = parsed_url.netloc + ("_" + clean_path if clean_path else "")
@@ -102,9 +109,7 @@ async def ingest_url(
 
         # 3. Upload file content to storage
         storage_path = f"{organization_id}/{document_id}/{filename}"
-        await storage_svc.upload(
-            storage_path, content, mime_type
-        )
+        await storage_svc.upload(storage_path, content, mime_type)
 
         # 4. Create document registry row
         doc_row = {
@@ -234,9 +239,7 @@ async def ingest(
         content = await file.read()
         storage_path = f"{organization_id}/{document_id}/{file.filename}"
         mime_type = file.content_type or "application/octet-stream"
-        await storage_svc.upload(
-            storage_path, content, mime_type
-        )
+        await storage_svc.upload(storage_path, content, mime_type)
 
         # 3. Create document registry row
         doc_row = {

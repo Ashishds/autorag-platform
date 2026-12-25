@@ -25,6 +25,10 @@ ADVERSARIAL_ANCHOR_PASS_RATE = 1.0  # fixed anchors must be perfect
 DEPLOY_SCORE_THRESHOLD = 0.72
 IMPROVE_SCORE_THRESHOLD = 0.60
 
+# Each optimization round triggers a full paid evaluation, so the loop is bounded.
+# A run performs at most 1 + MAX_IMPROVEMENT_ROUNDS evaluations.
+MAX_IMPROVEMENT_ROUNDS = 3
+
 # Latency penalty bands (p95 ms). Calibrated for a remote LLM gateway where a
 # single completion routinely takes several seconds; the original 3s/6s bands
 # were effectively never satisfiable.

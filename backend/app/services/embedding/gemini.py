@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+from typing import Any, cast
 
 from tenacity import retry, stop_after_attempt, wait_exponential
 
@@ -61,10 +62,14 @@ class GeminiEmbedding(BaseEmbeddingProvider):
             client = genai.Client(api_key=settings.GOOGLE_API_KEY)
             resp = await client.aio.models.embed_content(
                 model=self.model,
-                contents=batch,
+                contents=cast(Any, batch),
                 config=types.EmbedContentConfig(output_dimensionality=self._dim),
             )
-            vectors = [list(e.values) for e in resp.embeddings]
+            if not resp.embeddings:
+                raise ValueError("provider returned no embeddings")
+            vectors = [list(e.values or []) for e in resp.embeddings]
+            if len(vectors) != len(batch) or not all(vectors):
+                raise ValueError("provider returned missing or empty embeddings")
             # MRL-truncated outputs (dim < native 3072) require L2 normalisation.
             if self._dim < _GEMINI_NATIVE_DIM:
                 vectors = [_l2_normalize(v[: self._dim]) for v in vectors]

@@ -9,7 +9,8 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 
-load_dotenv(override=True)
+if os.environ.get("AUTORAG_SKIP_DOTENV") != "1":
+    load_dotenv(override=True)
 
 config = context.config
 

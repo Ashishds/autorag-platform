@@ -16,6 +16,7 @@ class CohereReranker(BaseReranker):
     def _get_client(self):
         if self._client is None:
             import cohere  # lazy import
+
             self._client = cohere.AsyncClientV2(api_key=settings.COHERE_API_KEY)
         return self._client
 
@@ -38,4 +39,3 @@ class CohereReranker(BaseReranker):
             return ranked
         except Exception as exc:  # noqa: BLE001 - normalized; caller degrades gracefully
             raise RerankerError(f"cohere rerank failed: {exc}") from exc
-

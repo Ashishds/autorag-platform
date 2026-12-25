@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from app.parsers.base import DocumentParser
-from app.parsers.pdf import PDFParser
-from app.parsers.docx import DOCXParser
-from app.parsers.image import ImageParser
-from app.parsers.text import TextParser
 from app.parsers.csv import CSVParser
+from app.parsers.docx import DOCXParser
 from app.parsers.excel import ExcelParser
-from app.parsers.pptx import PPTXParser
 from app.parsers.html import HTMLParser
+from app.parsers.image import ImageParser
+from app.parsers.pdf import PDFParser
+from app.parsers.pptx import PPTXParser
+from app.parsers.text import TextParser
 from app.parsers.youtube import YouTubeParser
 
 
@@ -78,11 +78,12 @@ class ParserRegistry:
         self._parsers[ext_or_mime.lower()] = parser
 
     def get_parser(self, filename: str, mime_type: str | None = None) -> DocumentParser:
-        if mime_type and mime_type.lower() in self._parsers:
-            return self._parsers[mime_type.lower()]
-
+        # Extension first: Windows browsers label .csv uploads as application/vnd.ms-excel.
         ext = "." + filename.split(".")[-1].lower() if "." in filename else ""
         if ext in self._parsers:
             return self._parsers[ext]
+
+        if mime_type and mime_type.lower() in self._parsers:
+            return self._parsers[mime_type.lower()]
 
         return self._default_parser

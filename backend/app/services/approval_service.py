@@ -14,7 +14,9 @@ class ApprovalService:
         self._repo = experiment_repo
         self._audit = audit
 
-    def classify_tier(self, variant: dict, baseline: dict, approval_mode: str = "human_in_loop") -> ApprovalTier:
+    def classify_tier(
+        self, variant: dict, baseline: dict, approval_mode: str = "human_in_loop"
+    ) -> ApprovalTier:
         if approval_mode == "auto":
             return ApprovalTier.AUTO
         if approval_mode == "mandatory_gate":

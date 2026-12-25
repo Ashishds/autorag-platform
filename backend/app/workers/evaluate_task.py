@@ -39,9 +39,7 @@ async def _run_eval(payload: EvalTaskPayload) -> dict:
     run_repo = RunRepository(supabase, pool=pool)
     pipeline_repo = PipelineRepository(supabase, pool=pool)
 
-    await run_repo.update_status(
-        payload.run_id, "running", started_at=datetime.now(UTC).isoformat()
-    )
+    await run_repo.update_status(payload.run_id, "running", started_at=datetime.now(UTC))
 
     pipeline = await pipeline_repo.get(payload.pipeline_id)
     if not pipeline:
@@ -77,7 +75,7 @@ async def _run_eval(payload: EvalTaskPayload) -> dict:
         await run_repo.update_status(
             payload.run_id,
             "completed",
-            completed_at=datetime.now(UTC).isoformat(),
+            completed_at=datetime.now(UTC),
             metadata={"diagnosis": diagnosis, "unified_score": unified},
         )
         return {

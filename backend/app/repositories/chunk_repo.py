@@ -28,6 +28,7 @@ class ChunkRepository(AsyncpgRepository):
         if not chunks:
             return 0
         import json
+
         rows = [
             (
                 c.document_id,
@@ -67,6 +68,7 @@ class ChunkRepository(AsyncpgRepository):
         metadata_filter: dict | None = None,
     ) -> list[ScoredChunk]:
         import json
+
         filter_json = json.dumps(metadata_filter) if metadata_filter else None
         rows = await self.pool.fetch(
             "SELECT * FROM hybrid_search_rrf($1, $2::vector, $3, $4, 60, $5)",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 from uuid import UUID
 
 from app.schemas.pipeline import PipelineCreate, PipelineUpdate
@@ -40,8 +41,10 @@ class PipelineService:
             )
         return pipeline
 
-    async def update(self, pipeline_id: UUID, data: PipelineUpdate, actor_id: UUID, organization_id: UUID):
-        upd_data = {}
+    async def update(
+        self, pipeline_id: UUID, data: PipelineUpdate, actor_id: UUID, organization_id: UUID
+    ):
+        upd_data: dict[str, Any] = {}
         if data.name is not None:
             upd_data["name"] = data.name
         if data.description is not None:

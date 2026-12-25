@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import uuid
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.dependencies import get_connector_service, get_tenant_context, TenantContext
+from app.dependencies import TenantContext, get_connector_service, get_tenant_context
 from app.schemas.common import APIResponse
 from app.schemas.connector import ConnectorCreate, ConnectorOut, ConnectorUpdate
 from app.services.connector_service import ConnectorService
@@ -22,7 +21,9 @@ async def create_connector(
     tenant: TenantContext = Depends(get_tenant_context),
 ):
     try:
-        connector = await svc.create(body, actor_id=tenant.actor_id, organization_id=tenant.organization_id)
+        connector = await svc.create(
+            body, actor_id=tenant.actor_id, organization_id=tenant.organization_id
+        )
         return APIResponse.ok(ConnectorOut.model_validate(connector))
     except Exception as exc:
         return APIResponse.fail("ERR_CONNECTOR_CREATE_FAILED", str(exc))
@@ -83,7 +84,9 @@ async def delete_connector(
     tenant: TenantContext = Depends(get_tenant_context),
 ):
     try:
-        deleted = await svc.delete(connector_id, actor_id=tenant.actor_id, organization_id=tenant.organization_id)
+        deleted = await svc.delete(
+            connector_id, actor_id=tenant.actor_id, organization_id=tenant.organization_id
+        )
         if not deleted:
             raise HTTPException(status_code=404, detail="Connector not found")
         return APIResponse.ok({"id": str(connector_id), "deleted": True})
@@ -100,9 +103,11 @@ async def trigger_sync(
     tenant: TenantContext = Depends(get_tenant_context),
 ):
     try:
-        await svc.trigger_sync(connector_id, actor_id=tenant.actor_id, organization_id=tenant.organization_id)
+        await svc.trigger_sync(
+            connector_id, actor_id=tenant.actor_id, organization_id=tenant.organization_id
+        )
         return APIResponse.ok({"id": str(connector_id), "sync_triggered": True})
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         return APIResponse.fail("ERR_CONNECTOR_SYNC_FAILED", str(exc))

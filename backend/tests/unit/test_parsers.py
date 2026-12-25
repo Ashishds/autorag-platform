@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import pytest
-from app.parsers.registry import ParserRegistry
-from app.parsers.pdf import PDFParser
+
 from app.parsers.docx import DOCXParser
 from app.parsers.image import ImageParser
+from app.parsers.pdf import PDFParser
 from app.parsers.pptx import PPTXParser
+from app.parsers.registry import ParserRegistry
 from app.parsers.text import TextParser
 
 
@@ -45,6 +46,7 @@ def test_parser_registry_resolution():
 
     # HTML resolution
     from app.parsers.html import HTMLParser
+
     assert isinstance(registry.get_parser("page.html"), HTMLParser)
     assert isinstance(registry.get_parser("page.htm"), HTMLParser)
     assert isinstance(registry.get_parser("page.html", "text/html"), HTMLParser)
@@ -71,6 +73,7 @@ async def test_text_parser():
 @pytest.mark.asyncio
 async def test_html_parser():
     from app.parsers.html import HTMLParser
+
     parser = HTMLParser()
     content = (
         "<html><body>"
