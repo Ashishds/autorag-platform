@@ -35,7 +35,7 @@ _worker_conf: dict = {
         "connector-scheduler": {
             "task": "app.workers.connector_cron.run_connector_scheduler",
             "schedule": 300.0,  # Run every 5 minutes
-        }
+        },
     },
 }
 

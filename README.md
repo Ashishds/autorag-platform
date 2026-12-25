@@ -191,7 +191,7 @@ npm run dev
 
 ## 🐳 Containerized Deployment (Docker)
 
-To deploy the entire production stack using Docker Compose:
+To run the full stack locally with its own database (needs `backend/.env` for the provider keys):
 
 ```bash
 docker compose up -d
@@ -204,6 +204,10 @@ This provisions:
 - `worker`: Celery distributed worker
 - `beat`: Celery scheduled tasks
 - `frontend`: Next.js 15 SSR application on port `3000`
+- `migrate`: applies database migrations, then exits
+
+Ports are bound to localhost, and Supabase settings in `backend/.env` are ignored here. Do not expose
+this stack to a network yet: the API has no real authentication.
 
 ---
 
@@ -288,15 +292,19 @@ Run the complete test suite and code quality linters:
 ```bash
 cd backend
 
-# Execute unit and integration tests
+# Unit tests (no services or API keys needed)
 uv run pytest tests/unit
+
+# Integration tests (creates and drops its own database; model calls go to a local fake)
+TEST_POSTGRES_URL=postgresql://autorag:autorag@localhost:5433/autorag uv run pytest tests/integration
 
 # Execute adversarial anchor tests (hard deployment gate)
 uv run pytest tests/adversarial
 
-# Code style and formatting checks
+# Lint, format and type checks
 uv run ruff check .
 uv run ruff format --check .
+uv run mypy app
 ```
 
 ---

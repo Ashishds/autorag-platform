@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.parsers.base import DocumentBlock
+from app.parsers.base import DocumentBlock, decode_text
 
 
 class TextParser:
@@ -11,9 +11,6 @@ class TextParser:
         mime_type: str | None = None,
         storage_path: str | None = None,
     ) -> list[DocumentBlock]:
-        try:
-            text = file_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            text = file_bytes.decode("latin-1", errors="ignore")
+        text = decode_text(file_bytes, filename)
 
         return [DocumentBlock(type="text", content=text, page_number=1)]

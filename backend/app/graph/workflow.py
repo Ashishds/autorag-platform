@@ -7,9 +7,11 @@ Conditional edges (MVP, no separate diagnoser node — Evaluator carries rule-ba
     observer  -> improver   (score_drift_detected)
     observer  -> END        (stable)
     improver  -> evaluator  (variant approved — re-eval on SAME golden_set_id)
-    improver  -> END        (approval denied / no variant)
+    improver  -> END        (approval needed / config unchanged / round limit reached)
     evaluator -> deployer   (deploy_eligible after improvement)
     deployer  -> observer
+
+Every cycle passes through the improver, which stops after MAX_IMPROVEMENT_ROUNDS.
 """
 
 from __future__ import annotations

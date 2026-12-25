@@ -1,9 +1,10 @@
-from app.db import get_pool, get_supabase
 import uuid
-import jwt
-from pydantic import BaseModel
-from fastapi import Request
 
+import jwt
+from fastapi import Request
+from pydantic import BaseModel
+
+from app.db import get_pool, get_supabase
 from app.repositories.audit_repo import AuditRepository
 from app.repositories.chunk_repo import ChunkRepository
 from app.repositories.connector_repo import ConnectorRepository
@@ -144,13 +145,13 @@ async def get_tenant_context(request: Request) -> TenantContext:
     auth_header = request.headers.get("Authorization")
     org_id = uuid.UUID(int=0)
     actor_id = uuid.UUID(int=0)
-    
+
     if auth_header and auth_header.startswith("Bearer "):
         token = auth_header.split(" ")[1]
         try:
             # Decode unverified to support dev workflows without network keys
             decoded = jwt.decode(token, options={"verify_signature": False})
-            
+
             # Extract org_id claim
             if "org_id" in decoded:
                 org_id = uuid.UUID(decoded["org_id"])
@@ -158,12 +159,11 @@ async def get_tenant_context(request: Request) -> TenantContext:
                 org_id = uuid.UUID(decoded["user_metadata"]["org_id"])
             elif "app_metadata" in decoded and "org_id" in decoded["app_metadata"]:
                 org_id = uuid.UUID(decoded["app_metadata"]["org_id"])
-                
+
             # Extract user_id sub claim
             if "sub" in decoded:
                 actor_id = uuid.UUID(decoded["sub"])
         except Exception:
             pass
-            
-    return TenantContext(organization_id=org_id, actor_id=actor_id)
 
+    return TenantContext(organization_id=org_id, actor_id=actor_id)

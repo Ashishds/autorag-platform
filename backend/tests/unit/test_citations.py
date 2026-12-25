@@ -4,9 +4,9 @@ from app.utils.citations import format_answer, normalize_answer_citations, strip
 
 
 def test_strip_boilerplate():
-    assert strip_answer_boilerplate("Based on the provided context, the Transformer is...").startswith(
-        "The Transformer"
-    )
+    assert strip_answer_boilerplate(
+        "Based on the provided context, the Transformer is..."
+    ).startswith("The Transformer")
 
 
 def test_bare_single_digit_citation():
@@ -22,7 +22,9 @@ def test_bare_multi_digit_citation():
 
 
 def test_leaves_non_citation_numbers():
-    assert normalize_answer_citations("trained for 12 hours.", max_source=5) == "trained for 12 hours."
+    assert (
+        normalize_answer_citations("trained for 12 hours.", max_source=5) == "trained for 12 hours."
+    )
 
 
 def test_format_answer_combined():

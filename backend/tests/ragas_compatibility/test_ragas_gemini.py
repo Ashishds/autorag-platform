@@ -10,6 +10,7 @@ from app.services.embedding import get_embedding_provider
 from app.services.llm.service import LLMService
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_euron_llm_and_embedding_service_work():
     # 1. Test LLM complete

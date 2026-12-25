@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import csv
 import io
-from app.parsers.base import DocumentBlock
+
+from app.exceptions import DocumentParseError
+from app.parsers.base import DocumentBlock, decode_text
 
 
 class CSVParser:
@@ -13,18 +15,15 @@ class CSVParser:
         mime_type: str | None = None,
         storage_path: str | None = None,
     ) -> list[DocumentBlock]:
-        try:
-            text = file_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            text = file_bytes.decode("latin-1", errors="ignore")
+        text = decode_text(file_bytes, filename)
 
         f = io.StringIO(text.strip())
         reader = csv.reader(f)
 
         try:
             rows = list(reader)
-        except Exception:
-            return []
+        except csv.Error as exc:
+            raise DocumentParseError(f"{filename} is not a readable CSV file: {exc}") from exc
 
         if not rows:
             return []

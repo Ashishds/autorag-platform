@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 from uuid import UUID
 
+from langfuse import get_client, observe
+
 from app.config import settings
 from app.constants import (
     CIRCUIT_BREAKER_COOLDOWN_S,
@@ -15,7 +17,6 @@ from app.models import LLMResponse
 from app.services.llm.base import BaseLLMProvider
 from app.services.llm.gemini import GeminiLLM
 from app.services.llm.openai import OpenAILLM
-from langfuse import observe, get_client
 
 
 class _CircuitBreaker:
@@ -83,7 +84,7 @@ class LLMService:
             try:
                 resp = await self._providers[model].complete(messages, schema=response_schema)
                 breaker.record_success()
-                
+
                 # Log to Langfuse
                 get_client().update_current_generation(
                     name=f"llm-complete-{model}",
@@ -92,7 +93,7 @@ class LLMService:
                     output=resp.content,
                     usage_details={"total": resp.token_count} if resp.token_count else None,
                 )
-                
+
                 return resp
             except Exception as exc:  # noqa: BLE001 - try next provider
                 breaker.record_failure()

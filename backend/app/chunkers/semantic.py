@@ -57,7 +57,7 @@ class SemanticChunker(BaseChunker):
                                 token_count=current_tokens,
                                 strategy=ChunkStrategy.SEMANTIC,
                                 page_number=block.page_number,
-                                source_type="text",
+                                source_type=block.type,
                                 media_path=block.media_path,
                                 metadata=block.metadata,
                             )
@@ -68,7 +68,9 @@ class SemanticChunker(BaseChunker):
 
                     # Split long paragraph into sentences
                     sentences = [
-                        s.strip() for s in p.replace("?", ".").replace("!", ".").split(".") if s.strip()
+                        s.strip()
+                        for s in p.replace("?", ".").replace("!", ".").split(".")
+                        if s.strip()
                     ]
                     sent_chunk: list[str] = []
                     sent_tokens = 0
@@ -83,7 +85,7 @@ class SemanticChunker(BaseChunker):
                                         token_count=sent_tokens,
                                         strategy=ChunkStrategy.SEMANTIC,
                                         page_number=block.page_number,
-                                        source_type="text",
+                                        source_type=block.type,
                                         media_path=block.media_path,
                                         metadata=block.metadata,
                                     )
@@ -101,7 +103,7 @@ class SemanticChunker(BaseChunker):
                                 token_count=sent_tokens,
                                 strategy=ChunkStrategy.SEMANTIC,
                                 page_number=block.page_number,
-                                source_type="text",
+                                source_type=block.type,
                                 media_path=block.media_path,
                                 metadata=block.metadata,
                             )
@@ -118,7 +120,7 @@ class SemanticChunker(BaseChunker):
                             token_count=current_tokens,
                             strategy=ChunkStrategy.SEMANTIC,
                             page_number=block.page_number,
-                            source_type="text",
+                            source_type=block.type,
                             media_path=block.media_path,
                             metadata=block.metadata,
                         )
@@ -143,9 +145,10 @@ class SemanticChunker(BaseChunker):
                         token_count=current_tokens,
                         strategy=ChunkStrategy.SEMANTIC,
                         page_number=block.page_number,
-                        source_type="text",
+                        source_type=block.type,
                         media_path=block.media_path,
                         metadata=block.metadata,
                     )
                 )
+                chunk_idx += 1
         return chunks

@@ -17,7 +17,7 @@ def run_async(coro: Coroutine[Any, Any, Any]) -> Any:
         loop = None
 
     if loop is not None and loop.is_running():
-        result_future = Future()
+        result_future: Future[Any] = Future()
 
         def run_in_thread():
             new_loop = asyncio.new_event_loop()

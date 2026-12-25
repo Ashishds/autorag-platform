@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 from uuid import UUID
 
 from app.schemas.connector import ConnectorCreate, ConnectorUpdate
@@ -39,8 +40,10 @@ class ConnectorService:
             )
         return connector
 
-    async def update(self, connector_id: UUID, data: ConnectorUpdate, actor_id: UUID, organization_id: UUID):
-        upd_data = {}
+    async def update(
+        self, connector_id: UUID, data: ConnectorUpdate, actor_id: UUID, organization_id: UUID
+    ):
+        upd_data: dict[str, Any] = {}
         if data.name is not None:
             upd_data["name"] = data.name
         if data.config is not None:
@@ -91,10 +94,10 @@ class ConnectorService:
         connector = await self.get(connector_id)
         if not connector:
             raise ValueError(f"Connector {connector_id} not found")
-        
+
         # Dispatch Celery task
         sync_connector_job.delay(str(connector_id))
-        
+
         if self._audit is not None:
             trace_id = uuid.uuid4()
             await self._audit.log(

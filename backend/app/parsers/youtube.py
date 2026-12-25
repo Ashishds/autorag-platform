@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+
+from app.exceptions import DocumentParseError
 from app.parsers.base import DocumentBlock
 
 
@@ -13,10 +15,9 @@ class YouTubeParser:
         storage_path: str | None = None,
     ) -> list[DocumentBlock]:
         try:
-            content_str = file_bytes.decode("utf-8")
-            segments = json.loads(content_str)
-        except Exception:
-            return []
+            segments = json.loads(file_bytes.decode("utf-8"))
+        except ValueError as exc:
+            raise DocumentParseError(f"{filename} is not a valid transcript: {exc}") from exc
 
         if not isinstance(segments, list) or not segments:
             return []
@@ -27,7 +28,7 @@ class YouTubeParser:
         video_id = base_name.replace(".youtube", "").replace("youtube_", "")
 
         blocks = []
-        current_segments = []
+        current_segments: list[dict] = []
         current_words = 0
         current_duration = 0.0
 
@@ -43,10 +44,12 @@ class YouTubeParser:
         def flush_block():
             if not current_segments:
                 return
-            combined_text = " ".join([seg.get("text", "").strip() for seg in current_segments]).strip()
+            combined_text = " ".join(
+                [seg.get("text", "").strip() for seg in current_segments]
+            ).strip()
             if not combined_text:
                 return
-            
+
             start_s = current_segments[0].get("start", 0.0)
             last_seg = current_segments[-1]
             end_s = last_seg.get("start", 0.0) + last_seg.get("duration", 0.0)

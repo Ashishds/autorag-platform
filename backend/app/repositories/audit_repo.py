@@ -57,4 +57,4 @@ class AuditRepository(SupabaseRepository):
                 trace_id,
                 payload_json,
             )
-            return r["id"] if r else None
+            return r["id"]

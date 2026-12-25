@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+
 from app.config import settings
 from app.parsers.base import DocumentBlock
 from app.services.llm.service import LLMService
@@ -27,7 +28,8 @@ class ImageParser:
         prompt = (
             "Analyze this image and perform two tasks:\n"
             "1. Extract all text verbatim (OCR).\n"
-            "2. Provide a descriptive caption/summary of what the image shows for search index retrieval.\n\n"
+            "2. Provide a descriptive caption/summary of what the image shows for search "
+            "index retrieval.\n\n"
             "Format the result precisely like:\n"
             "--- START OCR ---\n"
             "[Extracted Text]\n"

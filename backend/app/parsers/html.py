@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from bs4 import BeautifulSoup
-from app.parsers.base import DocumentBlock
+
+from app.parsers.base import DocumentBlock, decode_text
 
 
 class HTMLParser:
@@ -12,10 +13,7 @@ class HTMLParser:
         mime_type: str | None = None,
         storage_path: str | None = None,
     ) -> list[DocumentBlock]:
-        try:
-            html_content = file_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            html_content = file_bytes.decode("latin-1", errors="ignore")
+        html_content = decode_text(file_bytes, filename)
 
         soup = BeautifulSoup(html_content, "html.parser")
 
@@ -27,8 +25,10 @@ class HTMLParser:
         body = soup.body or soup
 
         # Traverse and extract paragraphs, headings, tables, and lists in appearance order
-        for element in body.find_all(["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"]):
-            # Prevent processing elements that are descendants of nested lists/tables that we already handle
+        for element in body.find_all(
+            ["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"]
+        ):
+            # Skip descendants of lists/tables, which are handled with their parent.
             # check if inside a table that is not the element itself
             if any(p.name == "table" for p in element.parents):
                 continue
@@ -40,7 +40,9 @@ class HTMLParser:
                 # Convert HTML table to Markdown table
                 rows = []
                 for tr in element.find_all("tr"):
-                    cells = [td_or_th.get_text(strip=True) for td_or_th in tr.find_all(["td", "th"])]
+                    cells = [
+                        td_or_th.get_text(strip=True) for td_or_th in tr.find_all(["td", "th"])
+                    ]
                     if any(cells):
                         rows.append(cells)
 
@@ -110,7 +112,7 @@ class HTMLParser:
         # Fallback to plain text if no structured blocks could be extracted
         if not blocks:
             text = soup.get_text(separator="\n\n")
-            lines = [l.strip() for l in text.split("\n") if l.strip()]
+            lines = [line.strip() for line in text.split("\n") if line.strip()]
             cleaned_text = "\n\n".join(lines)
             if cleaned_text.strip():
                 blocks.append(

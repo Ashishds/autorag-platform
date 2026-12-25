@@ -21,6 +21,7 @@ class OpenAIEmbedding(BaseEmbeddingProvider):
     def _get_client(self):
         if self._client is None:
             from openai import AsyncOpenAI  # lazy import
+
             kwargs: dict = {"api_key": settings.OPENAI_API_KEY}
             if settings.OPENAI_BASE_URL:
                 kwargs["base_url"] = settings.OPENAI_BASE_URL
@@ -82,4 +83,3 @@ class OpenAIEmbedding(BaseEmbeddingProvider):
             return embeddings
         except Exception as exc:  # noqa: BLE001
             raise EmbeddingError(f"embedding batch failed: {exc}") from exc
-

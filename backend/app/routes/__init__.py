@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.routes import (
     approve,
     audit_log,
+    connectors,
     deploy,
     diagnose,
     evaluate,
@@ -12,12 +13,11 @@ from app.routes import (
     improve,
     ingest,
     jobs,
+    oauth,
     pipelines,
     query,
     runs,
     score,
-    connectors,
-    oauth,
 )
 
 api_router = APIRouter()

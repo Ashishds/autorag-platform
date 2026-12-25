@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from app.repositories.base import SupabaseRepository
@@ -14,7 +15,11 @@ class DocumentRepository(SupabaseRepository):
 
     async def create(self, row: dict) -> dict:
         filename_clean = row["filename"].replace("\x00", "").replace("\u0000", "")
-        storage_path_clean = row["storage_path"].replace("\x00", "").replace("\u0000", "") if row.get("storage_path") else None
+        storage_path_clean = (
+            row["storage_path"].replace("\x00", "").replace("\u0000", "")
+            if row.get("storage_path")
+            else None
+        )
         if self.client is not None:
             insert_data = {
                 "organization_id": str(row["organization_id"]),
@@ -64,7 +69,7 @@ class DocumentRepository(SupabaseRepository):
                     row.get("status", "queued"),
                     row.get("mime_type"),
                 )
-            return dict(r) if r else None
+            return dict(r)
 
     async def get(self, document_id: UUID) -> dict | None:
         if self.client is not None:
@@ -101,12 +106,7 @@ class DocumentRepository(SupabaseRepository):
 
     async def delete(self, document_id: UUID) -> bool:
         if self.client is not None:
-            res = (
-                await self.client.table(self.TABLE)
-                .delete()
-                .eq("id", str(document_id))
-                .execute()
-            )
+            res = await self.client.table(self.TABLE).delete().eq("id", str(document_id)).execute()
             return bool(res.data)
 
         async with self.pool.acquire() as conn:
@@ -126,7 +126,7 @@ class DocumentRepository(SupabaseRepository):
         error_clean = error.replace("\x00", "").replace("\u0000", "") if error else None
 
         if self.client is not None:
-            updates = {"status": status, "error": error_clean}
+            updates: dict[str, Any] = {"status": status, "error": error_clean}
             if chunk_count is not None:
                 updates["chunk_count"] = chunk_count
             if pii_entities is not None:

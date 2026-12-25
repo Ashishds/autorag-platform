@@ -1,21 +1,24 @@
 from __future__ import annotations
 
-import pytest
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
-from app.chunkers.semantic import SemanticChunker
+import pytest
+
 from app.chunkers.hierarchical import HierarchicalChunker
-from app.models import Chunk, ChunkStrategy, ScoredChunk, LLMResponse
+from app.chunkers.semantic import SemanticChunker
+from app.models import ChunkStrategy, LLMResponse, ScoredChunk
 from app.parsers.base import DocumentBlock
+from app.schemas.query import QueryMode, QueryRequest
 from app.services.query_service import QueryService
-from app.schemas.query import QueryRequest, QueryOptions, FlagMode, QueryMode
 
 
 def test_table_aware_chunking_semantic():
     chunker = SemanticChunker(target_tokens=100)
     blocks = [
-        DocumentBlock(type="text", content="Paragraph one content that is relatively short.", page_number=1),
+        DocumentBlock(
+            type="text", content="Paragraph one content that is relatively short.", page_number=1
+        ),
         DocumentBlock(
             type="table",
             content="| Col 1 | Col 2 |\n|---|---|\n| Value 1 | Value 2 |",
@@ -26,7 +29,7 @@ def test_table_aware_chunking_semantic():
     ]
 
     chunks = chunker.chunk(blocks)
-    
+
     # We expect at least 3 chunks
     assert len(chunks) >= 3
     # Check that table block was kept intact as a table source_type chunk
@@ -35,7 +38,7 @@ def test_table_aware_chunking_semantic():
     assert table_chunks[0].content == "| Col 1 | Col 2 |\n|---|---|\n| Value 1 | Value 2 |"
     assert table_chunks[0].page_number == 2
     assert table_chunks[0].metadata == {"source": "table_extract"}
-    
+
     # Check text chunks
     text_chunks = [c for c in chunks if c.source_type == "text"]
     assert len(text_chunks) >= 2
@@ -56,7 +59,7 @@ def test_table_aware_chunking_hierarchical():
 
     chunks = chunker.chunk(blocks)
     assert len(chunks) >= 2
-    
+
     table_chunks = [c for c in chunks if c.source_type == "table"]
     assert len(table_chunks) == 1
     assert table_chunks[0].strategy == ChunkStrategy.HIERARCHICAL_PARENT
@@ -106,7 +109,7 @@ async def test_agentic_query_answer_decision():
                 content="This is the answer from the context.",
                 provider="gemini-2.5-flash",
                 token_count=15,
-            )
+            ),
         ]
     )
 
@@ -115,16 +118,16 @@ async def test_agentic_query_answer_decision():
 
     mock_chunk_repo = MagicMock()
     mock_chunk_repo.hybrid_search = AsyncMock(
-        return_value=[
-            ScoredChunk(chunk_id=uuid4(), content="some database content", rrf_score=0.9)
-        ]
+        return_value=[ScoredChunk(chunk_id=uuid4(), content="some database content", rrf_score=0.9)]
     )
     mock_chunk_repo.attach_metadata = AsyncMock()
 
     mock_reranker = MagicMock()
     mock_reranker.rerank = AsyncMock(
         return_value=[
-            ScoredChunk(chunk_id=uuid4(), content="some database content", rrf_score=0.9, score=0.95)
+            ScoredChunk(
+                chunk_id=uuid4(), content="some database content", rrf_score=0.9, score=0.95
+            )
         ]
     )
 
@@ -148,12 +151,17 @@ async def test_agentic_query_answer_decision():
 
 @pytest.mark.asyncio
 async def test_youtube_parser_segmentation():
-    from app.parsers.youtube import YouTubeParser
     import json
+
+    from app.parsers.youtube import YouTubeParser
 
     mock_segments = [
         {"text": "hello and welcome to AutoRAG tutorial.", "start": 10.0, "duration": 5.0},
-        {"text": "Today we will see how to ingest youtube transcripts.", "start": 15.0, "duration": 4.0},
+        {
+            "text": "Today we will see how to ingest youtube transcripts.",
+            "start": 15.0,
+            "duration": 4.0,
+        },
     ]
     file_bytes = json.dumps(mock_segments).encode("utf-8")
 

@@ -11,18 +11,19 @@ import time
 import uuid
 from uuid import UUID
 
-from app.models import ScoredChunk
+from langfuse import observe, propagate_attributes
+
+from app.models import LLMResponse, ScoredChunk
 from app.repositories.chunk_repo import ChunkRepository
 from app.retrieval.hybrid import hybrid_retrieve
 from app.retrieval.hyde import maybe_hyde
 from app.retrieval.reranker import rerank_graceful
-from app.schemas.query import FlagMode, QueryRequest, QueryResult, QueryStages, Source, QueryMode
+from app.schemas.query import FlagMode, QueryMode, QueryRequest, QueryResult, QueryStages, Source
 from app.services.embedding.base import BaseEmbeddingProvider
 from app.services.llm.service import LLMService
 from app.services.reranker.base import BaseReranker
 from app.utils.citations import format_answer
 from app.utils.text_normalize import normalize_extracted_text
-from langfuse import observe, propagate_attributes
 
 
 class QueryService:
@@ -67,6 +68,7 @@ class QueryService:
 
             # Parallel retrieval
             import asyncio
+
             if len(queries) > 1:
                 tasks = [
                     hybrid_retrieve(
@@ -172,20 +174,25 @@ class QueryService:
             stages.agentic_steps = step
             context_text = "\n\n".join(
                 [
-                    f"[{i+1}] (file: {c.filename or 'unknown'}) {normalize_extracted_text(c.content)}"
+                    f"[{i + 1}] (file: {c.filename or 'unknown'}) "
+                    f"{normalize_extracted_text(c.content)}"
                     for i, c in enumerate(top)
                 ]
             )
 
             prompt = (
                 "You are a retrieval planning agent.\n"
-                "Based on the user query and the current retrieved context, do you have sufficient information to answer the question? "
+                "Based on the user query and the current retrieved context, do you have "
+                "sufficient information to answer the question? "
                 "Respond in JSON format with a decision:\n"
                 "- If you have enough information, set decision='answer'.\n"
-                "- If you need to search more, set decision='search' and provide a search_query.\n"
-                "- If you need to read more chunks from a specific document, set decision='read' and provide the filename.\n\n"
+                "- If you need to search more, set decision='search' and provide a "
+                "search_query.\n"
+                "- If you need to read more chunks from a specific document, set "
+                "decision='read' and provide the filename.\n\n"
                 "JSON format:\n"
-                '{"decision": "answer"|"search"|"read", "search_query": "...", "filename": "..."}\n\n'
+                '{"decision": "answer"|"search"|"read", "search_query": "...", '
+                '"filename": "..."}\n\n'
                 f"Query: {req.q}\n\n"
                 f"Current Context:\n{context_text}"
             )
@@ -208,7 +215,8 @@ class QueryService:
             import re
 
             try:
-                parsed = json.loads(re.search(r"\{.*\}", resp.content, re.DOTALL).group())
+                match = re.search(r"\{.*\}", resp.content, re.DOTALL)
+                parsed = json.loads(match.group()) if match else {"decision": "answer"}
             except Exception:
                 parsed = {"decision": "answer"}
 
@@ -324,8 +332,10 @@ class QueryService:
     @observe()
     async def _expand_queries(self, q: str) -> list[str]:
         prompt = (
-            "Generate 3 diverse search query variations (one per line, no numbering, no bullet points, no markdown formatting) "
-            "to retrieve documents relevant to the following user question. These search queries should "
+            "Generate 3 diverse search query variations (one per line, no numbering, "
+            "no bullet points, no markdown formatting) "
+            "to retrieve documents relevant to the following user question. "
+            "These search queries should "
             "cover different facets or synonyms of the query to optimize retrieval.\n\n"
             f"User Question: {q}"
         )

@@ -5,11 +5,11 @@ Builder is folded in here (single pipeline). Mirrors the LLD IngestionAgent.run(
 
 from __future__ import annotations
 
+import asyncio
+
 from app.schemas.tasks import IngestTaskPayload
 from app.workers.celery_app import celery
 from app.workers.utils import run_async
-import asyncio
-
 
 
 def dispatch_ingestion(payload: IngestTaskPayload) -> dict | None:
@@ -72,7 +72,6 @@ async def _run_ingestion(payload: IngestTaskPayload) -> dict:
         mime_type = doc_meta.get("mime_type") if doc_meta else None
 
         from app.parsers.registry import ParserRegistry
-        from app.utils.text_normalize import normalize_extracted_text
 
         registry = ParserRegistry()
         parser = registry.get_parser(filename, mime_type)
@@ -85,11 +84,12 @@ async def _run_ingestion(payload: IngestTaskPayload) -> dict:
 
         # 5. Run PII masking block-by-block concurrently with bounded semaphore
         from app.parsers.base import DocumentBlock
+
         masked_blocks = []
         pii_count = 0
-        
+
         sem = asyncio.Semaphore(5)
-        
+
         async def mask_block(b):
             async with sem:
                 if b.content and b.content.strip():
@@ -104,7 +104,7 @@ async def _run_ingestion(payload: IngestTaskPayload) -> dict:
                         metadata=b.metadata,
                     ), block_pii
                 return b, 0
-                
+
         results = await asyncio.gather(*(mask_block(b) for b in blocks))
         for mb, p_count in results:
             if mb.content and mb.content.strip():

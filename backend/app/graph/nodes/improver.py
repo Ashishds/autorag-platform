@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from app.constants import MAX_IMPROVEMENT_ROUNDS
 from app.db import get_pool, get_supabase
 from app.graph.state import ApprovalTier, OptimizationState
+from app.logging_config import log
 from app.models import ApprovalTier as ModelApprovalTier
 from app.repositories.experiment_repo import ExperimentRepository
 from app.services.approval_service import ApprovalService
@@ -26,36 +28,45 @@ def _propose_variant(diagnosis: list[str], baseline: dict) -> dict:
 
 
 async def improver_node(state: OptimizationState) -> OptimizationState:
-    approval = ApprovalService()
+    state.current_agent = "improver"
+    # Clear the previous round's variant: the workflow loops back while this is set.
+    state.approved_variant = None
+    state.variant_configs = []
+
+    if state.retry_count >= MAX_IMPROVEMENT_ROUNDS:
+        log.info("improver_stopped", reason="round_limit", rounds=state.retry_count)
+        return state
+
+    baseline = state.pipeline_config
+    variant = _propose_variant(state.diagnosis, baseline)
+    if variant == baseline:
+        log.info("improver_stopped", reason="config_unchanged", rounds=state.retry_count)
+        return state
+
+    state.retry_count += 1
+    state.variant_configs = [variant]
+    tier = ApprovalService().classify_tier(variant, baseline, state.approval_mode)
+    state.approval_tier = ApprovalTier(tier.value)
+
+    if tier == ModelApprovalTier.AUTO:
+        state.approved_variant = variant
+        state.pipeline_config = variant
+        return state
+
     supabase = None
     try:
         supabase = get_supabase()
     except RuntimeError:
         pass
-    exp_repo = ExperimentRepository(supabase, pool=get_pool())
-
-    variant = _propose_variant(state.diagnosis, state.pipeline_config)
-    state.variant_configs = [variant] if variant else []
-
-    if variant:
-        tier = approval.classify_tier(variant, state.pipeline_config, getattr(state, "approval_mode", "human_in_loop"))
-        state.approval_tier = ApprovalTier(tier.value)
-
-        if tier == ModelApprovalTier.AUTO:
-            state.approved_variant = variant
-            state.pipeline_config = variant
-        else:
-            await exp_repo.insert(
-                {
-                    "run_id": state.run_id,
-                    "organization_id": state.organization_id,
-                    "golden_set_id": state.golden_set_id,
-                    "variant_config": variant,
-                    "improvement_type": state.diagnosis[0] if state.diagnosis else "general",
-                    "approval_tier": tier.value,
-                    "approval_status": "pending",
-                }
-            )
-
-    state.current_agent = "improver"
+    await ExperimentRepository(supabase, pool=get_pool()).insert(
+        {
+            "run_id": state.run_id,
+            "organization_id": state.organization_id,
+            "golden_set_id": state.golden_set_id,
+            "variant_config": variant,
+            "improvement_type": state.diagnosis[0] if state.diagnosis else "general",
+            "approval_tier": tier.value,
+            "approval_status": "pending",
+        }
+    )
     return state

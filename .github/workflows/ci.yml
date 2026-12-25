@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.10"
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install dependencies
+        run: uv sync --frozen --extra dev --python 3.12
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Format check
+        run: uv run --no-sync ruff format --check .
+      - name: Type check
+        run: uv run --no-sync mypy app
+      - name: Unit and adversarial tests
+        run: uv run --no-sync pytest -q tests/unit tests/adversarial
+      - name: Integration tests
+        run: uv run --no-sync pytest -q tests/integration
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
+  frontend:
+    name: Frontend (types, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Type check
+        run: npx tsc --noEmit
+
+  compose:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.smoke.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: cp backend/.env.example backend/.env
+      - name: Start the stack
+        run: docker compose up -d --build
+      - name: Upload a document and ask a question
+        run: uv run --no-project --python 3.12 scripts/smoke.py
+      - name: Check the frontend responds
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:3000/login
+      - name: Check no .env file is in the image
+        run: docker compose run --rm --no-deps api sh -c '! ls -a /app | grep -F .env'
+      - name: Show logs
+        if: failure()
+        run: docker compose logs --tail 100
+
+  security:
+    name: Dependency and secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Backend dependencies
+        working-directory: backend
+        # Pillow GHSA-rr9w-vmjp-9cg9 has no fixed release. This fails again once one exists.
+        run: uv audit --frozen --no-dev --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
+      - name: Frontend dependencies
+        if: always()
+        working-directory: frontend
+        run: npm audit --omit=dev
+      - name: Secrets in git history
+        if: always()
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --redact

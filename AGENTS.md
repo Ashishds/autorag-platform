@@ -53,7 +53,9 @@ docker compose up -d db redis
 cd backend && uv sync && cp .env.example .env && uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 uv run celery -A app.workers.celery_app.celery worker --loglevel=info
-uv run pytest            # tests
+uv run pytest            # tests (never uses backend/.env; integration needs TEST_POSTGRES_URL)
+RUN_LIVE_TESTS=1 uv run pytest tests/ragas_compatibility   # calls real paid APIs
+uv run mypy app          # types
 uv run ruff check .      # lint
 uv run ruff format .     # format
 # frontend
@@ -79,8 +81,8 @@ cd frontend && npm install && npm run dev
 
 ## Definition of done for a change
 
-1. `ruff check` + `ruff format --check` clean
-2. `pytest tests/unit` green
+1. `ruff check`, `ruff format --check` and `mypy app` clean
+2. `pytest tests/unit tests/integration` green
 3. New external-facing behavior reflected in the relevant `docs/` file if it changes the spec
 4. No secrets, no PII in logs/audit payloads
 

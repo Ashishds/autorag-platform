@@ -7,6 +7,7 @@ import re
 import time
 from dataclasses import dataclass
 from uuid import UUID
+
 from langfuse import observe, propagate_attributes
 
 from app.config import settings
@@ -99,7 +100,7 @@ class EvaluationService:
         with propagate_attributes(
             trace_name="Evaluation Run",
             user_id=str(organization_id),
-            metadata={"pipeline_id": str(pipeline_id), "golden_count": len(golden_qas)},
+            metadata={"pipeline_id": str(pipeline_id), "golden_count": str(len(golden_qas))},
         ):
             started = time.monotonic()
             synthetic = [q for q in golden_qas if q.question_type == "synthetic"]
@@ -145,7 +146,7 @@ class EvaluationService:
                     llm, qa.question, result.answer, qa.expected_answer
                 )
                 relevancy_task = self._judge_relevancy(llm, qa.question, result.answer)
-                
+
                 faith_res, relevancy = await asyncio.gather(faith_task, relevancy_task)
                 faith, reasoning = faith_res
 
@@ -204,8 +205,10 @@ class EvaluationService:
             # Calibrated for a remote LLM gateway (gpt-4o over HTTP): single
             # completions routinely take several seconds, so the original 3s/6s
             # bands were never reachable. Bands reflect realistic cloud latency.
-            latency_penalty = 0.0 if median_ms <= LATENCY_GOOD_MS else (
-                0.5 if median_ms <= LATENCY_OK_MS else 1.0
+            latency_penalty = (
+                0.0
+                if median_ms <= LATENCY_GOOD_MS
+                else (0.5 if median_ms <= LATENCY_OK_MS else 1.0)
             )
             cost_penalty = 0.0
 
